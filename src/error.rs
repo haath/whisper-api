@@ -17,6 +17,11 @@ pub enum Error
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
+    /// Converting the audio to WAV failed.
+    #[cfg(feature = "convert")]
+    #[error("failed to convert the audio: {0}")]
+    Conversion(String),
+
     /// The request failed before a complete response was received.
     #[error(transparent)]
     Http(#[from] reqwest::Error),

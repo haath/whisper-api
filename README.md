@@ -44,6 +44,25 @@ whisper-server -m models/ggml-large-v3-turbo.bin --port 8081 --convert \
 - `--inference-path` is optional. Without it, the server uses `/inference`, which has to be set on
   the client using `with_inference_path("/inference")`.
 
+## Converting audio
+
+With the `convert` feature, audio can be converted to 16 kHz mono WAV before sending it. This way
+the server doesn't need `--convert` or `ffmpeg`:
+
+```toml
+whisper-api = { version = "0.1", features = ["convert"] }
+```
+
+```rust,ignore
+let audio = Audio::from_path("speech.m4a").await?.into_wav().await?;
+```
+
+- It decodes AAC, ADPCM, ALAC, FLAC, MP1, MP2, MP3, PCM and Vorbis, in the containers AIFF, CAF,
+  MKV (including `.webm`), MP4, OGG and WAV. Opus isn't supported.
+- An hour of audio becomes a WAV of about 115 MB. Over a slow connection, it can be faster to send
+  the original and let the server convert it.
+- The whole file is decoded in memory, which can take close to 1 GB per hour of audio.
+
 ## Good to know
 
 - **Language**: if a request doesn't set one, the server assumes the language it was started with,

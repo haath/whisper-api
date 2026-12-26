@@ -79,3 +79,26 @@ async fn live_invalid_audio()
 
     assert!(matches!(error, Error::Server { .. }), "{error:?}");
 }
+
+#[cfg(feature = "convert")]
+#[tokio::test]
+#[ignore = "requires a running server"]
+async fn live_transcribe_converted()
+{
+    for extension in ["mp3", "m4a"]
+    {
+        let path = FIXTURE.replace(".wav", &format!(".{extension}"));
+        let audio = Audio::from_path(path).await.unwrap();
+        let request = TranscriptionRequest::new(audio.into_wav().await.unwrap());
+
+        let transcription = client().transcribe(request).await.unwrap();
+
+        assert!(
+            transcription
+                .text
+                .contains("what your country can do for you"),
+            "{extension}: {}",
+            transcription.text
+        );
+    }
+}
