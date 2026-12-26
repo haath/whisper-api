@@ -35,6 +35,23 @@ pub struct Segment
     pub no_speech_prob: Option<f32>,
 }
 
+#[cfg(feature = "convert")]
+impl Segment
+{
+    /// Moves the timestamps forward.
+    pub(crate) fn shift(&mut self, offset: Duration)
+    {
+        self.start += offset;
+        self.end += offset;
+
+        for word in &mut self.words
+        {
+            word.start = word.start.map(|start| start + offset);
+            word.end = word.end.map(|end| end + offset);
+        }
+    }
+}
+
 /// A token of the transcription, which is a word, a part of one, or punctuation.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]

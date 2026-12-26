@@ -1,5 +1,6 @@
 use reqwest::multipart::Form;
 
+use super::RequestOptions;
 use crate::prelude::*;
 
 /// Audio to transcribe, and how to do it.
@@ -9,13 +10,7 @@ use crate::prelude::*;
 pub struct TranscriptionRequest
 {
     audio: Audio,
-    language: Option<Language>,
-    translate: Option<bool>,
-    prompt: Option<String>,
-    temperature: Option<f32>,
-    beam_size: Option<u32>,
-    max_segment_length: Option<u32>,
-    word_timestamps: bool,
+    options: RequestOptions,
 }
 
 impl TranscriptionRequest
@@ -25,13 +20,7 @@ impl TranscriptionRequest
     {
         Self {
             audio,
-            language: None,
-            translate: None,
-            prompt: None,
-            temperature: None,
-            beam_size: None,
-            max_segment_length: None,
-            word_timestamps: false,
+            options: RequestOptions::new(),
         }
     }
 
@@ -42,7 +31,7 @@ impl TranscriptionRequest
     #[must_use]
     pub const fn language(mut self, language: Language) -> Self
     {
-        self.language = Some(language);
+        self.options.language = Some(language);
         self
     }
 
@@ -50,7 +39,7 @@ impl TranscriptionRequest
     #[must_use]
     pub const fn translate(mut self, translate: bool) -> Self
     {
-        self.translate = Some(translate);
+        self.options.translate = Some(translate);
         self
     }
 
@@ -58,7 +47,7 @@ impl TranscriptionRequest
     #[must_use]
     pub fn prompt(mut self, prompt: impl Into<String>) -> Self
     {
-        self.prompt = Some(prompt.into());
+        self.options.prompt = Some(prompt.into());
         self
     }
 
@@ -66,7 +55,7 @@ impl TranscriptionRequest
     #[must_use]
     pub const fn temperature(mut self, temperature: f32) -> Self
     {
-        self.temperature = Some(temperature);
+        self.options.temperature = Some(temperature);
         self
     }
 
@@ -74,7 +63,7 @@ impl TranscriptionRequest
     #[must_use]
     pub const fn beam_size(mut self, beam_size: u32) -> Self
     {
-        self.beam_size = Some(beam_size);
+        self.options.beam_size = Some(beam_size);
         self
     }
 
@@ -82,7 +71,7 @@ impl TranscriptionRequest
     #[must_use]
     pub const fn max_segment_length(mut self, length: u32) -> Self
     {
-        self.max_segment_length = Some(length);
+        self.options.max_segment_length = Some(length);
         self
     }
 
@@ -93,7 +82,7 @@ impl TranscriptionRequest
     #[must_use]
     pub const fn word_timestamps(mut self, word_timestamps: bool) -> Self
     {
-        self.word_timestamps = word_timestamps;
+        self.options.word_timestamps = word_timestamps;
         self
     }
 
@@ -114,30 +103,25 @@ impl TranscriptionRequest
         self.into_form("json").text("detect_language", "true")
     }
 
+    #[cfg(feature = "convert")]
+    pub(crate) fn into_parts(self) -> (Audio, RequestOptions)
+    {
+        (self.audio, self.options)
+    }
+
+    #[cfg(feature = "convert")]
+    pub(crate) const fn from_parts(audio: Audio, options: RequestOptions) -> Self
+    {
+        Self { audio, options }
+    }
+
     fn into_form(self, response_format: &'static str) -> Form
     {
-        // The server can only split segments when it has the timestamps of their tokens.
-        let token_timestamps = self.word_timestamps || self.max_segment_length.is_some();
-
         let form = Form::new()
             .part("file", self.audio.into_part())
             .text("response_format", response_format)
-            .text("no_timestamps", "false")
-            .text("token_timestamps", token_timestamps.to_string())
-            .text("split_on_word", token_timestamps.to_string());
+            .text("no_timestamps", "false");
 
-        let options = [
-            ("language", self.language.map(|l| l.code().to_owned())),
-            ("translate", self.translate.map(|t| t.to_string())),
-            ("prompt", self.prompt),
-            ("temperature", self.temperature.map(|t| t.to_string())),
-            ("beam_size", self.beam_size.map(|b| b.to_string())),
-            ("max_len", self.max_segment_length.map(|l| l.to_string())),
-        ];
-
-        options
-            .into_iter()
-            .filter_map(|(name, value)| Some((name, value?)))
-            .fold(form, |form, (name, value)| form.text(name, value))
+        self.options.add_to_form(form)
     }
 }

@@ -17,7 +17,7 @@ pub enum Error
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
-    /// Converting the audio to WAV failed.
+    /// Converting the audio failed.
     #[cfg(feature = "convert")]
     #[error("failed to convert the audio: {0}")]
     Conversion(String),

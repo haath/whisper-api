@@ -77,6 +77,25 @@ impl WhisperClient
         read_json(response).await
     }
 
+    /// Transcribes long audio in windows of 30 seconds, to get the first segments early.
+    ///
+    /// The whole audio is decoded before this returns, but no request is sent until the first call
+    /// to [`TranscriptionStream::next_segment`].
+    ///
+    /// Unlike with [`Self::transcribe`], word timestamps don't cause segments to be split.
+    ///
+    /// # Errors
+    ///
+    /// If the audio can't be decoded, because its format isn't supported or the file is corrupt.
+    #[cfg(feature = "convert")]
+    pub async fn transcribe_stream(
+        &self,
+        request: TranscriptionRequest,
+    ) -> Result<TranscriptionStream>
+    {
+        TranscriptionStream::new(self.clone(), request).await
+    }
+
     /// Transcribes audio into the contents of a subtitle file.
     ///
     /// # Errors

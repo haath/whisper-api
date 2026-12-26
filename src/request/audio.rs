@@ -2,6 +2,8 @@ use std::path::Path;
 
 use reqwest::multipart::Part;
 
+#[cfg(feature = "convert")]
+use crate::convert::{encode_wav, to_samples};
 use crate::prelude::*;
 
 /// An audio file to be sent to the server.
@@ -55,10 +57,27 @@ impl Audio
     #[cfg(feature = "convert")]
     pub async fn into_wav(self) -> Result<Self>
     {
-        // Decoding and resampling are CPU-bound, and would block the async runtime.
-        tokio::task::spawn_blocking(move || self.into_wav_blocking())
-            .await
-            .map_err(|err| Error::Conversion(err.to_string()))?
+        run_blocking(move || {
+            let wav = encode_wav(&self.to_samples()?)?;
+            let path = Path::new(&self.file_name).with_extension("wav");
+
+            Ok(Self::from_bytes(path.to_string_lossy(), wav))
+        })
+        .await
+    }
+
+    /// Decodes the audio to 16 kHz mono samples.
+    #[cfg(feature = "convert")]
+    pub(crate) async fn into_samples(self) -> Result<Vec<i16>>
+    {
+        run_blocking(move || self.to_samples()).await
+    }
+
+    /// Creates a WAV file from 16 kHz mono samples.
+    #[cfg(feature = "convert")]
+    pub(crate) fn from_samples(samples: &[i16]) -> Result<Self>
+    {
+        Ok(Self::from_bytes("audio.wav", encode_wav(samples)?))
     }
 
     pub(crate) fn into_part(self) -> Part
@@ -67,14 +86,23 @@ impl Audio
     }
 
     #[cfg(feature = "convert")]
-    fn into_wav_blocking(self) -> Result<Self>
+    fn to_samples(&self) -> Result<Vec<i16>>
     {
-        let path = Path::new(&self.file_name);
-        let extension = path.extension().and_then(|extension| extension.to_str());
+        let extension = Path::new(&self.file_name)
+            .extension()
+            .and_then(|extension| extension.to_str());
 
-        let wav = crate::convert::to_wav(&self.bytes, extension)?;
-        let file_name = path.with_extension("wav").to_string_lossy().into_owned();
-
-        Ok(Self::from_bytes(file_name, wav))
+        to_samples(&self.bytes, extension)
     }
+}
+
+/// Decoding and resampling are CPU-bound, and would block the async runtime.
+#[cfg(feature = "convert")]
+async fn run_blocking<T: Send + 'static>(
+    convert: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T>
+{
+    tokio::task::spawn_blocking(convert)
+        .await
+        .map_err(|err| Error::Conversion(err.to_string()))?
 }

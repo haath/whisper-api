@@ -10,7 +10,8 @@ categories = ["api-bindings", "multimedia::audio"]
 readme = "README.md"
 
 [features]
-# Adds `Audio::into_wav`, to convert audio before sending it to the server.
+# Adds `Audio::into_wav`, to convert audio before sending it to the server, and
+# `WhisperClient::transcribe_stream`, to transcribe long audio in windows.
 convert = ["dep:hound", "dep:rubato", "dep:symphonia", "tokio/rt"]
 
 [dependencies]

@@ -102,3 +102,46 @@ async fn live_transcribe_converted()
         );
     }
 }
+
+#[cfg(feature = "convert")]
+#[tokio::test]
+#[ignore = "requires a running server"]
+async fn live_transcribe_stream()
+{
+    const REPETITIONS: usize = 4;
+
+    let request = TranscriptionRequest::new(repeated_audio(REPETITIONS)).language(Language::Auto);
+    let mut stream = client().transcribe_stream(request).await.unwrap();
+
+    let mut segments = Vec::new();
+    while let Some(segment) = stream.next_segment().await.unwrap()
+    {
+        segments.push(segment);
+    }
+
+    let text: String = segments.iter().map(|s| s.text.as_str()).collect();
+    let phrase = "what your country can do for you";
+    assert_eq!(text.matches(phrase).count(), REPETITIONS, "{text}");
+    assert!(segments.is_sorted_by_key(|segment| segment.start));
+    assert!(segments.last().unwrap().end <= stream.duration());
+    assert_eq!(stream.language(), Some("english"));
+}
+
+/// The fixture, played several times in a row.
+#[cfg(feature = "convert")]
+fn repeated_audio(repetitions: usize) -> Audio
+{
+    let mut reader = hound::WavReader::open(FIXTURE).unwrap();
+    let samples: Vec<i16> = reader.samples().map(Result::unwrap).collect();
+
+    let mut bytes = Vec::new();
+    let cursor = std::io::Cursor::new(&mut bytes);
+    let mut writer = hound::WavWriter::new(cursor, reader.spec()).unwrap();
+    for sample in samples.repeat(repetitions)
+    {
+        writer.write_sample(sample).unwrap();
+    }
+    writer.finalize().unwrap();
+
+    Audio::from_bytes("repeated.wav", bytes)
+}

@@ -50,7 +50,7 @@ With the `convert` feature, audio can be converted to 16 kHz mono WAV before sen
 the server doesn't need `--convert` or `ffmpeg`:
 
 ```toml
-whisper-api = { version = "0.1", features = ["convert"] }
+whisper-api = { version = "0.2", features = ["convert"] }
 ```
 
 ```rust,ignore
@@ -62,6 +62,27 @@ let audio = Audio::from_path("speech.m4a").await?.into_wav().await?;
 - An hour of audio becomes a WAV of about 115 MB. Over a slow connection, it can be faster to send
   the original and let the server convert it.
 - The whole file is decoded in memory, which can take close to 1 GB per hour of audio.
+
+## Streaming
+
+The `convert` feature also adds `transcribe_stream`, which returns the segments of long audio as they
+become available:
+
+```rust,ignore
+let mut stream = client.transcribe_stream(request).await?;
+
+while let Some(segment) = stream.next_segment().await?
+{
+    println!("{:?}: {}", segment.start, segment.text);
+}
+```
+
+- The server can't stream, so the audio is sent in windows of 30 seconds. Segments arrive in groups,
+  one window at a time.
+- The last segment of a window may be cut off, so it's transcribed again in the next one.
+- Each window gets the request's prompt and the last few words before it as context. If that makes
+  the model stop producing timestamps, the window is transcribed again without context.
+- The whole file is still decoded in memory first, so this isn't suited for live recordings.
 
 ## Good to know
 
