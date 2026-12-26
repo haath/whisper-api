@@ -5,24 +5,26 @@ Client for transcribing audio with a [whisper.cpp](https://github.com/ggml-org/w
 ```rust,no_run
 use whisper_api::prelude::*;
 
-# async fn run() -> Result<(), Error> {
-let client = WhisperClient::new("http://localhost:8081")?;
-let audio = Audio::from_path("speech.mp3").await?;
-
-let request = TranscriptionRequest::new(audio)
-    .language(Language::Auto)
-    .word_timestamps(true);
-
-let transcription = client.transcribe(request).await?;
-
-println!("[{}] {}", transcription.language, transcription.text);
-
-for segment in &transcription.segments
+async fn transcribe_file() -> Result<(), Error>
 {
-    println!("{:?} - {:?}: {}", segment.start, segment.end, segment.text);
+    let client = WhisperClient::new("http://localhost:8081")?;
+    let audio = Audio::from_path("speech.mp3").await?;
+
+    let request = TranscriptionRequest::new(audio)
+        .language(Language::Auto)
+        .word_timestamps(true);
+
+    let transcription = client.transcribe(request).await?;
+
+    println!("[{}] {}", transcription.language, transcription.text);
+
+    for segment in &transcription.segments
+    {
+        println!("{:?} - {:?}: {}", segment.start, segment.end, segment.text);
+    }
+
+    Ok(())
 }
-# Ok(())
-# }
 ```
 
 The client can also:
